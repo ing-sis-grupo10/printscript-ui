@@ -1,0 +1,121 @@
+import {FakeSnippetOperations} from "./mock/fakeSnippetOperations.ts";
+import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from "./snippet.ts";
+import {FileType} from "../types/FileType.ts";
+
+const API_URL = import.meta.env.VITE_API_URL;
+// La UI no elige versión: por ahora todos los snippets son PrintScript 1.1.
+const VERSION = "1.1";
+
+// Lo que devuelve snippet-service.
+type ApiSnippet = {
+    id: string;
+    name: string;
+    description?: string;
+    language: string;
+    version: string;
+    ownerId: string;
+    lintStatus: string;
+    content?: string;
+};
+
+type ApiPage = {
+    content: ApiSnippet[];
+    page: number;
+    size: number;
+    totalElements: number;
+};
+
+const COMPLIANCE: Record<string, ComplianceEnum> = {
+    VALID: "compliant",
+    INVALID: "not-compliant",
+    PENDING: "pending",
+    FAILED: "failed",
+};
+
+// Traduce un snippet de nuestra API a la forma que espera la UI.
+const toSnippet = (snippet: ApiSnippet): Snippet => ({
+    id: snippet.id,
+    name: snippet.name,
+    content: snippet.content ?? "",
+    language: snippet.language,
+    extension: "ps",
+    compliance: COMPLIANCE[snippet.lintStatus] ?? "pending",
+    author: snippet.ownerId,
+});
+
+// El CRUD va contra snippet-service; el resto sigue en la fake hasta hacer el paso 4.
+export class ApiSnippetOperations extends FakeSnippetOperations {
+    constructor(private readonly getToken: () => Promise<string>) {
+        super();
+    }
+
+    private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+        const token = await this.getToken();
+        const response = await fetch(`${API_URL}${path}`, {
+            ...init,
+            headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+            },
+        });
+        if (!response.ok) {
+            throw new Error(`${response.status}: ${await response.text()}`);
+        }
+        return response.status === 204 ? (undefined as T) : response.json();
+    }
+
+    async listSnippetDescriptors(page: number, pageSize: number, snippetName?: string): Promise<PaginatedSnippets> {
+        const params = new URLSearchParams({page: String(page), size: String(pageSize)});
+        if (snippetName) params.set("name", snippetName);
+        const result = await this.request<ApiPage>(`/snippets?${params}`);
+        return {
+            page: result.page,
+            page_size: result.size,
+            count: result.totalElements,
+            snippets: result.content.map(toSnippet),
+        };
+    }
+
+    async createSnippet(createSnippet: CreateSnippet): Promise<Snippet> {
+        const created = await this.request<ApiSnippet>("/snippets", {
+            method: "POST",
+            body: JSON.stringify({
+                name: createSnippet.name,
+                description: "",
+                language: "printscript",
+                version: VERSION,
+                content: createSnippet.content,
+            }),
+        });
+        return toSnippet(created);
+    }
+
+    async getSnippetById(id: string): Promise<Snippet | undefined> {
+        return toSnippet(await this.request<ApiSnippet>(`/snippets/${id}`));
+    }
+
+    // La UI solo manda el contenido; el PUT pide todo, así que se completa con lo que ya tiene.
+    async updateSnippetById(id: string, updateSnippet: UpdateSnippet): Promise<Snippet> {
+        const current = await this.request<ApiSnippet>(`/snippets/${id}`);
+        const updated = await this.request<ApiSnippet>(`/snippets/${id}`, {
+            method: "PUT",
+            body: JSON.stringify({
+                name: current.name,
+                description: current.description,
+                language: current.language,
+                version: current.version,
+                content: updateSnippet.content,
+            }),
+        });
+        return toSnippet(updated);
+    }
+
+    async deleteSnippet(id: string): Promise<string> {
+        await this.request<void>(`/snippets/${id}`, {method: "DELETE"});
+        return `Snippet ${id} borrado`;
+    }
+
+    getFileTypes(): Promise<FileType[]> {
+        return Promise.resolve([{language: "printscript", extension: "ps"}]);
+    }
+}
