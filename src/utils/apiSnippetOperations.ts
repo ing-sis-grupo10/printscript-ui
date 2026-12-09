@@ -1,6 +1,9 @@
 import {FakeSnippetOperations} from "./mock/fakeSnippetOperations.ts";
 import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from "./snippet.ts";
+import {PaginatedUsers} from "./users.ts";
 import {FileType} from "../types/FileType.ts";
+
+
 
 const API_URL = import.meta.env.VITE_API_URL;
 // La UI no elige versión: por ahora todos los snippets son PrintScript 1.1.
@@ -23,6 +26,11 @@ type ApiPage = {
     page: number;
     size: number;
     totalElements: number;
+};
+// Lo que devuelve GET /users de snippet-service.
+type ApiUser = {
+    id: string;
+    email: string;
 };
 
 const COMPLIANCE: Record<string, ComplianceEnum> = {
@@ -114,6 +122,25 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         await this.request<void>(`/snippets/${id}`, {method: "DELETE"});
         return `Snippet ${id} borrado`;
     }
+    // El backend no pagina usuarios (Auth0 devuelve como mucho 10): viene todo en una página.
+    async getUserFriends(name: string = "", page: number = 1, pageSize: number = 10): Promise<PaginatedUsers> {
+        const users = await this.request<ApiUser[]>(`/users?${new URLSearchParams({search: name})}`);
+        return {
+            page,
+            page_size: pageSize,
+            count: users.length,
+            users: users.map((user) => ({id: user.id, name: user.email})),
+        };
+    }
+
+    async shareSnippet(snippetId: string, userId: string): Promise<Snippet> {
+        const shared = await this.request<ApiSnippet>(`/snippets/${snippetId}/share`, {
+            method: "POST",
+            body: JSON.stringify({userId}),
+        });
+        return toSnippet(shared);
+    }
+
 
     getFileTypes(): Promise<FileType[]> {
         return Promise.resolve([{language: "printscript", extension: "ps"}]);
