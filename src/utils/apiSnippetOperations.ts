@@ -13,11 +13,12 @@ type ApiLanguage = {
     language: string;
     versions: string[];
     defaultVersion: string;
+    extension: string | null;
 };
 
-// El backend no informa la extensión de cada lenguaje, y la UI la usa para reconocer los archivos.
-const EXTENSIONS: Record<string, string> = {printscript: "ps"};
-const extensionOf = (language: string) => EXTENSIONS[language] ?? language;
+// Un lenguaje puede no informar su extensión: en ese caso se usa su nombre.
+const findExtension = (languages: ApiLanguage[], language: string) =>
+    languages.find((l) => l.language === language)?.extension ?? language;
 
 // Lo que devuelve y recibe /rules en snippet-service.
 type ApiRule = {
@@ -39,6 +40,7 @@ type ApiSnippet = {
     language: string;
     version: string;
     ownerId: string;
+    ownerName: string | null;
     lintStatus: string;
     content?: string;
 };
@@ -78,17 +80,17 @@ const COMPLIANCE: Record<string, ComplianceEnum> = {
 };
 
 // Traduce un snippet de nuestra API a la forma que espera la UI.
-const toSnippet = (snippet: ApiSnippet): Snippet => ({
+const toSnippet = (snippet: ApiSnippet, languages: ApiLanguage[]): Snippet => ({
     id: snippet.id,
     name: snippet.name,
     content: snippet.content ?? "",
     language: snippet.language,
-    extension: extensionOf(snippet.language),
+    extension: findExtension(languages, snippet.language),
     compliance: COMPLIANCE[snippet.lintStatus] ?? "pending",
-    author: snippet.ownerId,
+    author: snippet.ownerName ?? snippet.ownerId,
 });
 
-// El CRUD va contra snippet-service; el resto sigue en la fake hasta hacer el paso 4.
+// Todas las operaciones van contra snippet-service. La herencia de la fake viene del código base.
 export class ApiSnippetOperations extends FakeSnippetOperations {
     constructor(private readonly getToken: () => Promise<string>) {
         super();
@@ -115,20 +117,31 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         return (text ? JSON.parse(text) : undefined) as T;
     }
 
+    private getLanguages(): Promise<ApiLanguage[]> {
+        return this.request<ApiLanguage[]>("/languages");
+    }
+
+    private async withExtension(snippet: ApiSnippet): Promise<Snippet> {
+        return toSnippet(snippet, await this.getLanguages());
+    }
+
     async listSnippetDescriptors(page: number, pageSize: number, snippetName?: string): Promise<PaginatedSnippets> {
         const params = new URLSearchParams({page: String(page), size: String(pageSize)});
         if (snippetName) params.set("name", snippetName);
-        const result = await this.request<ApiPage>(`/snippets?${params}`);
+        const [result, languages] = await Promise.all([
+            this.request<ApiPage>(`/snippets?${params}`),
+            this.getLanguages(),
+        ]);
         return {
             page: result.page,
             page_size: result.size,
             count: result.totalElements,
-            snippets: result.content.map(toSnippet),
+            snippets: result.content.map((snippet) => toSnippet(snippet, languages)),
         };
     }
 
     async createSnippet(createSnippet: CreateSnippet): Promise<Snippet> {
-        const languages = await this.request<ApiLanguage[]>("/languages");
+        const languages = await this.getLanguages();
         const language = languages.find((l) => l.language === createSnippet.language);
         const created = await this.request<ApiSnippet>("/snippets", {
             method: "POST",
@@ -141,11 +154,11 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
                 content: createSnippet.content,
             }),
         });
-        return toSnippet(created);
+        return toSnippet(created, languages);
     }
 
     async getSnippetById(id: string): Promise<Snippet | undefined> {
-        return toSnippet(await this.request<ApiSnippet>(`/snippets/${id}`));
+        return this.withExtension(await this.request<ApiSnippet>(`/snippets/${id}`));
     }
 
     // La UI solo manda el contenido; el PUT pide todo, así que se completa con lo que ya tiene.
@@ -161,7 +174,7 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
                 content: updateSnippet.content,
             }),
         });
-        return toSnippet(updated);
+        return this.withExtension(updated);
     }
 
     async deleteSnippet(id: string): Promise<string> {
@@ -184,7 +197,7 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
             method: "POST",
             body: JSON.stringify({userId}),
         });
-        return toSnippet(shared);
+        return this.withExtension(shared);
     }
 
     async getTestCases(snippetId: string): Promise<TestCase[]> {
@@ -259,7 +272,7 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
     }
 
     async getFileTypes(): Promise<FileType[]> {
-        const languages = await this.request<ApiLanguage[]>("/languages");
-        return languages.map(({language}) => ({language, extension: extensionOf(language)}));
+        const languages = await this.getLanguages();
+        return languages.map(({language}) => ({language, extension: findExtension(languages, language)}));
     }
 }
