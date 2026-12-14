@@ -45,11 +45,11 @@ export const useUpdateSnippetById = ({onSuccess}: {onSuccess: () => void}): UseM
   updateSnippet: UpdateSnippet
 }> => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<Snippet, Error, { id: string; updateSnippet: UpdateSnippet }>(
-      ({id, updateSnippet}) => snippetOperations.updateSnippetById(id, updateSnippet),{
-        onSuccess,
-    }
+      ({id, updateSnippet}) => snippetOperations.updateSnippetById(id, updateSnippet),
+      {onSuccess, onError}
   );
 };
 
@@ -61,9 +61,11 @@ export const useGetUsers = (name: string = "", page: number = 0, pageSize: numbe
 
 export const useShareSnippet = () => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<Snippet, Error, { snippetId: string; userId: string }>(
-      ({snippetId, userId}) => snippetOperations.shareSnippet(snippetId, userId)
+      ({snippetId, userId}) => snippetOperations.shareSnippet(snippetId, userId),
+      {onError}
   );
 };
 
@@ -160,12 +162,11 @@ export const useFormatSnippet = (snippetId: string) => {
 
 export const useDeleteSnippet = ({onSuccess}: {onSuccess: () => void}) => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<string, Error, string>(
       id => snippetOperations.deleteSnippet(id),
-      {
-        onSuccess,
-      }
+      {onSuccess, onError}
   );
 }
 
