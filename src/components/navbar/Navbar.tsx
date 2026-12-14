@@ -2,6 +2,7 @@ import {AppBar, Box, Button, Container, Toolbar, Typography} from "@mui/material
 import {Code, Rule} from "@mui/icons-material";
 import {ReactNode} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
+import {useAuth0} from "@auth0/auth0-react";
 
 type PageType = {
     title: string;
@@ -22,6 +23,7 @@ const pages: PageType[] = [{
 export const Navbar = () => {
     const location = useLocation();
     const navigate = useNavigate();
+    const {user, logout} = useAuth0();
     return (
         <AppBar position="static" elevation={0}>
             <Container maxWidth="xl">
@@ -61,6 +63,13 @@ export const Navbar = () => {
                             </Button>
                         ))}
                     </Box>
+                    <Typography>{user?.email}</Typography>
+                    <Button
+                        color="inherit"
+                        onClick={() => logout({logoutParams: {returnTo: window.location.origin}})}
+                    >
+                        Salir
+                    </Button>
                 </Toolbar>
             </Container>
         </AppBar>
