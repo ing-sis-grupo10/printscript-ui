@@ -39,6 +39,7 @@ type ApiSnippet = {
     language: string;
     version: string;
     ownerId: string;
+    ownerName: string | null;
     lintStatus: string;
     content?: string;
 };
@@ -85,7 +86,7 @@ const toSnippet = (snippet: ApiSnippet): Snippet => ({
     language: snippet.language,
     extension: extensionOf(snippet.language),
     compliance: COMPLIANCE[snippet.lintStatus] ?? "pending",
-    author: snippet.ownerId,
+    author: snippet.ownerName ?? snippet.ownerId,
 });
 
 // El CRUD va contra snippet-service; el resto sigue en la fake hasta hacer el paso 4.
