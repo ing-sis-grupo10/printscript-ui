@@ -90,7 +90,7 @@ const toSnippet = (snippet: ApiSnippet, languages: ApiLanguage[]): Snippet => ({
     author: snippet.ownerName ?? snippet.ownerId,
 });
 
-// El CRUD va contra snippet-service; el resto sigue en la fake hasta hacer el paso 4.
+// Todas las operaciones van contra snippet-service. La herencia de la fake viene del código base.
 export class ApiSnippetOperations extends FakeSnippetOperations {
     constructor(private readonly getToken: () => Promise<string>) {
         super();
