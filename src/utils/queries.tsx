@@ -102,16 +102,6 @@ export const useRemoveTestCase = (snippetId: string, {onSuccess}: {onSuccess: ()
   );
 };
 
-export const useTestSnippet = (snippetId: string) => {
-  const snippetOperations = useSnippetsOperations()
-  const onError = useShowError()
-
-  return useMutation<TestCaseResult, Error, Partial<TestCase>>(
-      (tc) => snippetOperations.testSnippet(snippetId, tc),
-      {onError}
-  )
-}
-
 export type TestCaseResult = "success" | "fail"
 
 export const useGetFormatRules = () => {

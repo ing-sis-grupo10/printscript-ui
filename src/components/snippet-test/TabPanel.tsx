@@ -2,7 +2,7 @@ import {useState} from "react";
 import {TestCase} from "../../types/TestCase.ts";
 import {Autocomplete, Box, Button, Chip, TextField, Typography} from "@mui/material";
 import {BugReport, Delete, Save} from "@mui/icons-material";
-import {useTestSnippet} from "../../utils/queries.tsx";
+import {useLiveExecution} from "../../hooks/useLiveExecution.ts";
 
 type TabPanelProps = {
     snippetId: string;
@@ -16,7 +16,7 @@ type TabPanelProps = {
 export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCase, removeTestCase}: TabPanelProps) => {
     const [testData, setTestData] = useState<Partial<TestCase> | undefined>(initialTest);
 
-    const {mutate: testSnippet, data} = useTestSnippet(snippetId);
+    const {run, running, lines, passed} = useLiveExecution(snippetId);
 
     return (
         <div
@@ -88,13 +88,19 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                         <Button disabled={!testData?.name} onClick={() => setTestCase(testData ?? {})} variant={"outlined"} startIcon={<Save/>}>
                             Save
                         </Button>
-                        <Button disabled={!testData?.id} onClick={() => testSnippet(testData ?? {})} variant={"contained"} startIcon={<BugReport/>}
+                        <Button disabled={!testData?.id || running} onClick={() => run(testData?.id)} variant={"contained"} startIcon={<BugReport/>}
                                 disableElevation>
                             Test
                         </Button>
-                        {data && (data === "success" ? <Chip label="Pass" color="success"/> :
+                        {passed !== null && (passed ? <Chip label="Pass" color="success"/> :
                             <Chip label="Fail" color="error"/>)}
                     </Box>
+                    {lines.length > 0 && (
+                        <Box component="pre" m={0} p={1} maxHeight={200} overflow="auto" bgcolor="black" color="white"
+                             sx={{whiteSpace: "pre-wrap"}}>
+                            {lines.join("\n")}
+                        </Box>
+                    )}
                 </Box>
             )}
         </div>
