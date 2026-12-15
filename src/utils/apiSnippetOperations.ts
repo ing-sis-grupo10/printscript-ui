@@ -149,8 +149,8 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
                 name: createSnippet.name,
                 description: "",
                 language: createSnippet.language,
-                // La UI no tiene dónde elegir la versión: se usa la que el lenguaje marca por defecto.
-                version: language?.defaultVersion,
+                // Si no se eligió una versión, se usa la que el lenguaje marca por defecto.
+                version: createSnippet.version ?? language?.defaultVersion,
                 content: createSnippet.content,
             }),
         });
@@ -273,6 +273,11 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
 
     async getFileTypes(): Promise<FileType[]> {
         const languages = await this.getLanguages();
-        return languages.map(({language}) => ({language, extension: findExtension(languages, language)}));
+        return languages.map(({language, versions, defaultVersion}) => ({
+            language,
+            extension: findExtension(languages, language),
+            versions,
+            defaultVersion,
+        }));
     }
 }

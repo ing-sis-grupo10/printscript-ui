@@ -37,6 +37,11 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
         onSuccess: () => queryClient.invalidateQueries('listSnippets')
     })
     const {data: fileTypes} = useGetFileTypes();
+    const [chosenVersion, setChosenVersion] = useState("");
+    const fileType = fileTypes?.find((f) => f.language === language);
+    const versions = fileType?.versions ?? [];
+    // Si no se eligió una, o el lenguaje elegido no la tiene, queda la versión por defecto.
+    const version = versions.includes(chosenVersion) ? chosenVersion : fileType?.defaultVersion;
 
     const {createSnackbar} = useSnackbarContext()
 
@@ -45,7 +50,8 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
             name: snippetName,
             content: code,
             language: language,
-            extension: fileTypes?.find((f) => f.language === language)?.extension ?? "prs"
+            extension: fileType?.extension ?? "prs",
+            version: version
         }
         try {
             await createSnippet(newSnippet);
@@ -108,6 +114,26 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
                         fileTypes?.map(x => (
                             <MenuItem data-testid={`menu-option-${x.language}`} key={x.language}
                                       value={x.language}>{capitalize((x.language))}</MenuItem>
+                        ))
+                    }
+                </Select>
+            </Box>
+            <Box sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px'
+            }}>
+                <InputLabel id="version-label">Version</InputLabel>
+                <Select
+                    labelId="version-label"
+                    data-testid={"version-select"}
+                    value={version ?? ""}
+                    onChange={(e: SelectChangeEvent<string>) => setChosenVersion(e.target.value)}
+                    sx={{width: '50%'}}
+                >
+                    {
+                        versions.map(v => (
+                            <MenuItem data-testid={`version-option-${v}`} key={v} value={v}>{v}</MenuItem>
                         ))
                     }
                 </Select>
