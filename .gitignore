@@ -27,3 +27,4 @@ dist-ssr
 !.env.production
 next-env.d.ts
 .next
+cypress/screenshots
