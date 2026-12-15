@@ -49,11 +49,22 @@ npm run build
 
 ## Cypress
 
-To start cypress, make sure that the UI is running and enter: 
+Los tests recorren el sistema completo, con los servicios de verdad: login, crear, buscar, ejecutar en vivo, testear,
+formatear, compartir y borrar. Cada uno borra los snippets que crea.
 
-```bash
-npm run cypress
-```
+1. Levantar todo en local, como explica el README de `snippet-searcher-infra`.
+2. Crear un archivo `.env` (git lo ignora) con un usuario de prueba de Auth0:
+
+   ```
+   AUTH0_USERNAME=<mail del usuario de prueba>
+   AUTH0_PASSWORD=<su contraseña>
+   AUTH0_SHARE_WITH=<mail de otro usuario, para el test de compartir>
+   ```
+
+   Sin `AUTH0_SHARE_WITH`, el test de compartir se saltea.
+3. Correrlos con `npm run cypress` (con ventana) o `npx cypress run` (en la terminal).
+
+Para usar otra dirección, agregar `FRONTEND_URL` al `.env`.
 
 ## Enable Auth0
 
